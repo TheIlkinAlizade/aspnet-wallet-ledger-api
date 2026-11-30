@@ -15,9 +15,15 @@ internal sealed class TransferService(WalletDbContext dbContext, TimeProvider ti
         string amountText,
         CancellationToken cancellationToken)
     {
-        var source = await dbContext.GetOwnedAsync(userId, sourceAccountId, cancellationToken);
-        var destination = await dbContext.GetTransferTargetAsync(destinationAccountId, cancellationToken);
-        var amount = AmountParser.ParsePositive(amountText, source.Currency);
+        var currency = await dbContext.GetOwnedCurrencyAsync(userId, sourceAccountId, cancellationToken);
+        await dbContext.EnsureTransferTargetAsync(destinationAccountId, cancellationToken);
+        var amount = AmountParser.ParsePositive(amountText, currency);
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var locked = await dbContext.LockAsync([sourceAccountId, destinationAccountId], cancellationToken);
+        var source = locked[sourceAccountId];
+        var destination = locked[destinationAccountId];
         var now = timeProvider.GetUtcNow();
 
         var ledgerTransaction = LedgerTransaction.Post(
@@ -33,6 +39,7 @@ internal sealed class TransferService(WalletDbContext dbContext, TimeProvider ti
         dbContext.LedgerTransactions.Add(ledgerTransaction);
         dbContext.Transfers.Add(transfer);
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return TransferView.From(transfer);
     }
