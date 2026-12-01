@@ -9,11 +9,16 @@ internal static class AccountLocking
     public static async Task<IReadOnlyDictionary<Guid, Account>> LockAsync(
         this WalletDbContext dbContext, IEnumerable<Guid> accountIds, CancellationToken cancellationToken)
     {
-        var ids = accountIds.Distinct().ToArray();
+        var accounts = new List<Account>();
 
-        var accounts = await dbContext.Accounts
-            .FromSql($"""SELECT * FROM "Accounts" WHERE "Id" = ANY({ids}) ORDER BY "Id" FOR NO KEY UPDATE""")
-            .ToListAsync(cancellationToken);
+        foreach (var id in accountIds.Distinct())
+        {
+            var rows = await dbContext.Accounts
+                .FromSql($"""SELECT * FROM "Accounts" WHERE "Id" = {id} FOR NO KEY UPDATE""")
+                .ToListAsync(cancellationToken);
+
+            accounts.Add(rows.Single());
+        }
 
         return accounts.ToDictionary(account => account.Id);
     }
