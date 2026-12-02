@@ -30,7 +30,7 @@ internal sealed class MoneyMovementService(WalletDbContext dbContext, TimeProvid
         var accountDelta = isCredit ? amount : amount.Negate();
         var clearingId = await dbContext.GetClearingAccountIdAsync(currency, cancellationToken);
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await AmbientTransaction.BeginOrJoinAsync(dbContext, cancellationToken);
 
         var locked = await dbContext.LockAsync([accountId, clearingId], cancellationToken);
         var account = locked[accountId];

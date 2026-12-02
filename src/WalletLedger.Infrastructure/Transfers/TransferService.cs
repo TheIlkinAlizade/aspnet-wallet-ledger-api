@@ -19,7 +19,7 @@ internal sealed class TransferService(WalletDbContext dbContext, TimeProvider ti
         await dbContext.EnsureTransferTargetAsync(destinationAccountId, cancellationToken);
         var amount = AmountParser.ParsePositive(amountText, currency);
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await AmbientTransaction.BeginOrJoinAsync(dbContext, cancellationToken);
 
         var locked = await dbContext.LockAsync([sourceAccountId, destinationAccountId], cancellationToken);
         var source = locked[sourceAccountId];
