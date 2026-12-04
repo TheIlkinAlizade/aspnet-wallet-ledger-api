@@ -57,12 +57,25 @@ public sealed class TestUser
         return (await response.Content.ReadFromJsonAsync<AccountResponse>())!;
     }
 
-    public Task<HttpResponseMessage> DepositAsync(Guid accountId, string amount) =>
-        Client.PostAsJsonAsync($"/api/accounts/{accountId}/deposits", new { amount });
+    public Task<HttpResponseMessage> DepositAsync(Guid accountId, string amount, string? idempotencyKey = null) =>
+        PostAsync($"/api/accounts/{accountId}/deposits", new { amount }, idempotencyKey);
 
-    public Task<HttpResponseMessage> WithdrawAsync(Guid accountId, string amount) =>
-        Client.PostAsJsonAsync($"/api/accounts/{accountId}/withdrawals", new { amount });
+    public Task<HttpResponseMessage> WithdrawAsync(Guid accountId, string amount, string? idempotencyKey = null) =>
+        PostAsync($"/api/accounts/{accountId}/withdrawals", new { amount }, idempotencyKey);
 
-    public Task<HttpResponseMessage> TransferAsync(Guid sourceAccountId, Guid destinationAccountId, string amount) =>
-        Client.PostAsJsonAsync("/api/transfers", new { sourceAccountId, destinationAccountId, amount });
+    public Task<HttpResponseMessage> TransferAsync(
+        Guid sourceAccountId, Guid destinationAccountId, string amount, string? idempotencyKey = null) =>
+        PostAsync("/api/transfers", new { sourceAccountId, destinationAccountId, amount }, idempotencyKey);
+
+    public Task<HttpResponseMessage> PostAsync<TBody>(string path, TBody body, string? idempotencyKey)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+
+        if (idempotencyKey is not null)
+        {
+            request.Headers.Add("Idempotency-Key", idempotencyKey);
+        }
+
+        return Client.SendAsync(request);
+    }
 }
