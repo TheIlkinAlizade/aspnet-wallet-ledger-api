@@ -1,6 +1,7 @@
 using WalletLedger.Api.Authentication;
 using WalletLedger.Api.Authorization;
 using WalletLedger.Api.Errors;
+using WalletLedger.Api.Idempotency;
 using WalletLedger.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddWalletAuthorization();
+builder.Services.AddScoped<IdempotencyFilter>();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using WalletLedger.Api.Authentication;
 using WalletLedger.Api.Contracts.Accounts;
+using WalletLedger.Api.Idempotency;
 using WalletLedger.Application.Ledger;
 
 namespace WalletLedger.Api.Controllers;
@@ -9,6 +10,7 @@ namespace WalletLedger.Api.Controllers;
 [Route("api/accounts/{accountId:guid}")]
 public sealed class AccountMovementsController(IMoneyMovementService movements) : ControllerBase
 {
+    [Idempotent]
     [HttpPost("deposits")]
     public async Task<ActionResult<MovementResponse>> Deposit(
         Guid accountId, AmountRequest request, CancellationToken cancellationToken)
@@ -17,6 +19,7 @@ public sealed class AccountMovementsController(IMoneyMovementService movements) 
         return StatusCode(StatusCodes.Status201Created, MovementResponse.From(result));
     }
 
+    [Idempotent]
     [HttpPost("withdrawals")]
     public async Task<ActionResult<MovementResponse>> Withdraw(
         Guid accountId, AmountRequest request, CancellationToken cancellationToken)

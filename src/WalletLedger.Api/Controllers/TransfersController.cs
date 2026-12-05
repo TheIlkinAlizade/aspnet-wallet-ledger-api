@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using WalletLedger.Api.Authentication;
 using WalletLedger.Api.Contracts.Transfers;
+using WalletLedger.Api.Idempotency;
 using WalletLedger.Application.Transfers;
 
 namespace WalletLedger.Api.Controllers;
@@ -9,6 +10,7 @@ namespace WalletLedger.Api.Controllers;
 [Route("api/transfers")]
 public sealed class TransfersController(ITransferService transfers) : ControllerBase
 {
+    [Idempotent]
     [HttpPost]
     public async Task<ActionResult<TransferResponse>> Create(
         TransferRequest request, CancellationToken cancellationToken)
