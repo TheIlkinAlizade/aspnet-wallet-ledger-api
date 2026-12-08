@@ -1,7 +1,9 @@
+using WalletLedger.Application.Events;
 using WalletLedger.Application.Transfers;
 using WalletLedger.Domain;
 using WalletLedger.Infrastructure.Accounts;
 using WalletLedger.Infrastructure.Ledger;
+using WalletLedger.Infrastructure.Outbox;
 using WalletLedger.Infrastructure.Persistence;
 
 namespace WalletLedger.Infrastructure.Transfers;
@@ -38,6 +40,7 @@ internal sealed class TransferService(WalletDbContext dbContext, TimeProvider ti
 
         dbContext.LedgerTransactions.Add(ledgerTransaction);
         dbContext.Transfers.Add(transfer);
+        dbContext.AddOutboxMessage(TransferCompleted.TypeName, TransferCompleted.From(transfer), now);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
