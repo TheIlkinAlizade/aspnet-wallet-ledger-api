@@ -1,5 +1,6 @@
 using System.Net;
 using WalletLedger.Api.IntegrationTests.Infrastructure;
+using WalletLedger.Application.Events;
 
 namespace WalletLedger.Api.IntegrationTests;
 
@@ -7,6 +8,22 @@ namespace WalletLedger.Api.IntegrationTests;
 public sealed class IdempotencyConcurrencyTests(ApiFixture fixture)
 {
     private const int Attempts = 20;
+    
+    [Fact]
+    public async Task ConcurrentDuplicateTransfers_WriteExactlyOneEvent()
+    {
+        var alice = await TestUser.RegisterAsync(fixture);
+        var bob = await TestUser.RegisterAsync(fixture);
+        var source = await alice.OpenFundedAccountAsync("100.00");
+        var destination = await bob.OpenAccountAsync();
+        var key = Guid.NewGuid().ToString();
+
+        await ConcurrentRunner.RunTogetherAsync(
+            Attempts, _ => alice.TransferAsync(source.Id, destination.Id, "1.00", key));
+        var events = await OutboxProbe.ReadAsync<TransferCompleted>(fixture.Services, TransferCompleted.TypeName);
+
+        Assert.Single(events.Where(completed => completed.SourceAccountId == source.Id));
+    }
 
     [Fact]
     public async Task ConcurrentDuplicateTransfers_ExecuteExactlyOnce()

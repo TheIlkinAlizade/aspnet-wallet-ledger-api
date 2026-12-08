@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using WalletLedger.Domain;
 using WalletLedger.Infrastructure.Identity;
 using WalletLedger.Infrastructure.Idempotency;
+using WalletLedger.Infrastructure.Outbox;
 
 namespace WalletLedger.Infrastructure.Persistence;
 
@@ -16,6 +17,7 @@ public sealed class WalletDbContext(DbContextOptions<WalletDbContext> options)
     public DbSet<Transfer> Transfers => Set<Transfer>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
