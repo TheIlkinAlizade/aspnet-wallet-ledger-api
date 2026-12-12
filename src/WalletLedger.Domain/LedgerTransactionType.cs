@@ -5,5 +5,7 @@ public enum LedgerTransactionType
     Deposit,
     Withdrawal,
     Transfer,
-    Reversal
+    Reversal,
+    Hold,
+    Release
 }
