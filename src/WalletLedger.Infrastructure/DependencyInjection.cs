@@ -2,14 +2,19 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using WalletLedger.Application.Auth;
 using WalletLedger.Application.Accounts;
+using WalletLedger.Application.Auth;
+using WalletLedger.Application.Idempotency;
 using WalletLedger.Application.Ledger;
+using WalletLedger.Application.Outbox;
+using WalletLedger.Application.Transfers;
 using WalletLedger.Infrastructure.Accounts;
 using WalletLedger.Infrastructure.Identity;
+using WalletLedger.Infrastructure.Idempotency;
 using WalletLedger.Infrastructure.Ledger;
+using WalletLedger.Infrastructure.Outbox;
+using WalletLedger.Infrastructure.Outbox.Handlers;
 using WalletLedger.Infrastructure.Persistence;
-using WalletLedger.Application.Transfers;
 using WalletLedger.Infrastructure.Transfers;
 
 namespace WalletLedger.Infrastructure;
@@ -38,7 +43,21 @@ public static class DependencyInjection
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IMoneyMovementService, MoneyMovementService>();
         services.AddScoped<ITransferService, TransferService>();
-        
+        services.AddScoped<IIdempotencyService, IdempotencyService>();
+
+        services.AddOptions<OutboxOptions>()
+            .BindConfiguration(OutboxOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddScoped<IOutboxHandler, TransferCompletedHandler>();
+        services.AddScoped<IOutboxProcessor, OutboxProcessor>();
+
+        if (configuration.GetValue(OutboxOptions.WorkerEnabledKey, true))
+        {
+            services.AddHostedService<OutboxWorker>();
+        }
+
         return services;
     }
 

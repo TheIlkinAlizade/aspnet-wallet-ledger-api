@@ -13,5 +13,6 @@ internal sealed class TestApiFactory(string connectionString) : WebApplicationFa
         builder.UseSetting("Jwt:Issuer", "wallet-ledger-tests");
         builder.UseSetting("Jwt:Audience", "wallet-ledger-tests");
         builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
+        builder.UseSetting("Outbox:WorkerEnabled", "false");
     }
 }
