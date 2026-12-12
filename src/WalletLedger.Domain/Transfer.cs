@@ -2,6 +2,9 @@ namespace WalletLedger.Domain;
 
 public sealed class Transfer
 {
+    public const int MaxReasonLength = 200;
+    public const int MaxNoteLength = 500;
+
     private Transfer()
     {
         Currency = null!;
@@ -12,7 +15,9 @@ public sealed class Transfer
         Guid destinationAccountId,
         Money amount,
         Guid ledgerTransactionId,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        TransferStatus status,
+        string? flagReason)
     {
         Id = Guid.CreateVersion7();
         SourceAccountId = sourceAccountId;
@@ -21,7 +26,8 @@ public sealed class Transfer
         Currency = amount.Currency;
         LedgerTransactionId = ledgerTransactionId;
         CreatedAt = createdAt;
-        Status = TransferStatus.Completed;
+        Status = status;
+        FlagReason = flagReason;
     }
 
     public Guid Id { get; private set; }
@@ -32,7 +38,13 @@ public sealed class Transfer
     public Guid LedgerTransactionId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public TransferStatus Status { get; private set; }
+    public string? FlagReason { get; private set; }
+    public Guid? ReviewedByUserId { get; private set; }
+    public DateTimeOffset? ReviewedAt { get; private set; }
+    public string? ReviewNote { get; private set; }
+    public Guid? SettlementLedgerTransactionId { get; private set; }
     public Money Amount => Money.Of(AmountMinorUnits, Currency);
+    public bool IsPendingReview => Status == TransferStatus.PendingReview;
 
     public static Transfer Create(
         Account source,
@@ -41,11 +53,65 @@ public sealed class Transfer
         Guid ledgerTransactionId,
         DateTimeOffset createdAt)
     {
+        EnsureValid(source, destination, amount);
+
+        return new Transfer(
+            source.Id, destination.Id, amount, ledgerTransactionId, createdAt, TransferStatus.Completed, null);
+    }
+
+    public static Transfer CreateFlagged(
+        Account source,
+        Account destination,
+        Money amount,
+        Guid holdLedgerTransactionId,
+        string flagReason,
+        DateTimeOffset createdAt)
+    {
+        EnsureValid(source, destination, amount);
+        var reason = NormalizeReason(flagReason);
+
+        return new Transfer(
+            source.Id, destination.Id, amount, holdLedgerTransactionId, createdAt, TransferStatus.PendingReview, reason);
+    }
+
+    public void Approve(
+        Guid reviewerUserId, string? note, Guid settlementLedgerTransactionId, DateTimeOffset reviewedAt) =>
+        Decide(TransferStatus.Completed, reviewerUserId, note, settlementLedgerTransactionId, reviewedAt);
+
+    public void Reject(
+        Guid reviewerUserId, string? note, Guid settlementLedgerTransactionId, DateTimeOffset reviewedAt) =>
+        Decide(TransferStatus.Rejected, reviewerUserId, note, settlementLedgerTransactionId, reviewedAt);
+
+    private void Decide(
+        TransferStatus outcome,
+        Guid reviewerUserId,
+        string? note,
+        Guid settlementLedgerTransactionId,
+        DateTimeOffset reviewedAt)
+    {
+        EnsurePendingReview();
+        var normalizedNote = NormalizeNote(note);
+
+        Status = outcome;
+        ReviewedByUserId = reviewerUserId;
+        ReviewedAt = reviewedAt;
+        ReviewNote = normalizedNote;
+        SettlementLedgerTransactionId = settlementLedgerTransactionId;
+    }
+
+    private void EnsurePendingReview()
+    {
+        if (!IsPendingReview)
+        {
+            throw new InvalidTransferException("Only a transfer pending review can be decided.");
+        }
+    }
+
+    private static void EnsureValid(Account source, Account destination, Money amount)
+    {
         EnsureDifferentAccounts(source, destination);
         EnsurePositive(amount);
         EnsureCurrenciesMatch(source, destination, amount);
-
-        return new Transfer(source.Id, destination.Id, amount, ledgerTransactionId, createdAt);
     }
 
     private static void EnsureDifferentAccounts(Account source, Account destination)
@@ -75,5 +141,31 @@ public sealed class Transfer
         {
             throw new CurrencyMismatchException(destination.Currency, amount.Currency);
         }
+    }
+
+    private static string NormalizeReason(string reason)
+    {
+        var trimmed = reason?.Trim();
+
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxReasonLength)
+        {
+            throw new InvalidTransferException($"A flag reason of 1 to {MaxReasonLength} characters is required.");
+        }
+
+        return trimmed;
+    }
+
+    private static string? NormalizeNote(string? note)
+    {
+        var trimmed = note?.Trim();
+
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        return trimmed.Length <= MaxNoteLength
+            ? trimmed
+            : throw new InvalidTransferException($"A review note can have at most {MaxNoteLength} characters.");
     }
 }
