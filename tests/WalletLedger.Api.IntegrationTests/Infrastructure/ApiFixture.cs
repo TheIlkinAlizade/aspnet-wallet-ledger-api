@@ -5,10 +5,11 @@ using WalletLedger.Infrastructure.Persistence;
 
 namespace WalletLedger.Api.IntegrationTests.Infrastructure;
 
-public sealed class ApiFixture : IAsyncLifetime
+public class ApiFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
     private TestApiFactory? factory;
+    protected virtual bool WorkerEnabled => false;
 
     public IServiceProvider Services => factory!.Services;
 
@@ -17,7 +18,7 @@ public sealed class ApiFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await postgres.StartAsync();
-        factory = new TestApiFactory(postgres.GetConnectionString());
+        factory = new TestApiFactory(postgres.GetConnectionString(), WorkerEnabled);
         await ApplyMigrationsAsync();
     }
 
