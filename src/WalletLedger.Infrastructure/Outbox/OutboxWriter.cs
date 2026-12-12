@@ -5,8 +5,6 @@ namespace WalletLedger.Infrastructure.Outbox;
 
 internal static class OutboxWriter
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
-
     public static void AddOutboxMessage<TEvent>(
         this WalletDbContext dbContext, string type, TEvent payload, DateTimeOffset occurredAt)
     {
@@ -14,7 +12,7 @@ internal static class OutboxWriter
         {
             Id = Guid.CreateVersion7(),
             Type = type,
-            Payload = JsonSerializer.Serialize(payload, SerializerOptions),
+            Payload = JsonSerializer.Serialize(payload, OutboxJson.Options),
             OccurredAt = occurredAt,
             NextAttemptAt = occurredAt
         });
