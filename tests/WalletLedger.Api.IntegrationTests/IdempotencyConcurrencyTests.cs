@@ -22,7 +22,7 @@ public sealed class IdempotencyConcurrencyTests(ApiFixture fixture)
             Attempts, _ => alice.TransferAsync(source.Id, destination.Id, "1.00", key));
         var events = await OutboxProbe.ReadAsync<TransferCompleted>(fixture.Services, TransferCompleted.TypeName);
 
-        Assert.Single(events.Where(completed => completed.SourceAccountId == source.Id));
+        Assert.Single(events, completed => completed.SourceAccountId == source.Id);
     }
 
     [Fact]
