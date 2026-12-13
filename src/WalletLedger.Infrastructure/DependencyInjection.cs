@@ -16,6 +16,7 @@ using WalletLedger.Infrastructure.Outbox;
 using WalletLedger.Infrastructure.Outbox.Handlers;
 using WalletLedger.Infrastructure.Persistence;
 using WalletLedger.Infrastructure.Transfers;
+using WalletLedger.Infrastructure.Velocity;
 
 namespace WalletLedger.Infrastructure;
 
@@ -51,6 +52,13 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddScoped<IOutboxHandler, TransferCompletedHandler>();
+        services.AddScoped<IOutboxHandler, TransferFlaggedHandler>();
+
+        services.AddOptions<VelocityOptions>()
+            .BindConfiguration(VelocityOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
 
         if (configuration.GetValue(OutboxOptions.WorkerEnabledKey, true))

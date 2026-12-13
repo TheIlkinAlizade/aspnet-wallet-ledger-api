@@ -3,6 +3,7 @@ using WalletLedger.Api.Authentication;
 using WalletLedger.Api.Contracts.Transfers;
 using WalletLedger.Api.Idempotency;
 using WalletLedger.Application.Transfers;
+using WalletLedger.Domain;
 
 namespace WalletLedger.Api.Controllers;
 
@@ -22,6 +23,10 @@ public sealed class TransfersController(ITransferService transfers) : Controller
             request.Amount,
             cancellationToken);
 
-        return StatusCode(StatusCodes.Status201Created, TransferResponse.From(transfer));
+        var statusCode = transfer.Status == TransferStatus.PendingReview
+            ? StatusCodes.Status202Accepted
+            : StatusCodes.Status201Created;
+
+        return StatusCode(statusCode, TransferResponse.From(transfer));
     }
 }

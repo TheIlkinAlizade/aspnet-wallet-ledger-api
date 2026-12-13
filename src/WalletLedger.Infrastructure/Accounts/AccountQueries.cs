@@ -29,15 +29,23 @@ internal static class AccountQueries
         }
     }
 
-    public static async Task<Guid> GetClearingAccountIdAsync(
-        this WalletDbContext dbContext, Currency currency, CancellationToken cancellationToken)
+    public static Task<Guid> GetClearingAccountIdAsync(
+        this WalletDbContext dbContext, Currency currency, CancellationToken cancellationToken) =>
+        GetSystemAccountIdAsync(dbContext, AccountKind.SystemClearing, currency, cancellationToken);
+
+    public static Task<Guid> GetHoldAccountIdAsync(
+        this WalletDbContext dbContext, Currency currency, CancellationToken cancellationToken) =>
+        GetSystemAccountIdAsync(dbContext, AccountKind.SystemHold, currency, cancellationToken);
+
+    private static async Task<Guid> GetSystemAccountIdAsync(
+        WalletDbContext dbContext, AccountKind kind, Currency currency, CancellationToken cancellationToken)
     {
         var id = await dbContext.Accounts
             .AsNoTracking()
-            .Where(account => account.Kind == AccountKind.SystemClearing && account.Currency == currency)
+            .Where(account => account.Kind == kind && account.Currency == currency)
             .Select(account => (Guid?)account.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return id ?? throw new InvalidOperationException($"Clearing account for {currency.Code} is missing.");
+        return id ?? throw new InvalidOperationException($"{kind} account for {currency.Code} is missing.");
     }
 }
