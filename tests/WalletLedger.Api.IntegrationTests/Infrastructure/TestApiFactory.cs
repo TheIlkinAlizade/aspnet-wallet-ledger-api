@@ -7,7 +7,10 @@ using WalletLedger.Application.Outbox;
 
 namespace WalletLedger.Api.IntegrationTests.Infrastructure;
 
-internal sealed class TestApiFactory(string connectionString, bool workerEnabled) : WebApplicationFactory<Program>
+internal sealed class TestApiFactory(
+    string connectionString,
+    bool workerEnabled,
+    IReadOnlyDictionary<string, string> settings) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -18,6 +21,11 @@ internal sealed class TestApiFactory(string connectionString, bool workerEnabled
         builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
         builder.UseSetting("Outbox:WorkerEnabled", workerEnabled ? "true" : "false");
         builder.UseSetting("Outbox:PollIntervalSeconds", "1");
+
+        foreach (var (key, value) in settings)
+        {
+            builder.UseSetting(key, value);
+        }
 
         builder.ConfigureTestServices(services =>
         {
