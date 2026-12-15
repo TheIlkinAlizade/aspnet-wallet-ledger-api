@@ -53,6 +53,7 @@ public static class DependencyInjection
 
         services.AddScoped<IOutboxHandler, TransferCompletedHandler>();
         services.AddScoped<IOutboxHandler, TransferFlaggedHandler>();
+        services.AddScoped<IOutboxHandler, TransferRejectedHandler>();
 
         services.AddOptions<VelocityOptions>()
             .BindConfiguration(VelocityOptions.SectionName)
