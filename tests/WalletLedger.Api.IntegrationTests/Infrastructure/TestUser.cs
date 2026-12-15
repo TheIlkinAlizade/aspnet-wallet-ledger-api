@@ -1,7 +1,11 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using WalletLedger.Api.Contracts.Accounts;
 using WalletLedger.Api.Contracts.Auth;
+using WalletLedger.Application.Auth;
+using WalletLedger.Infrastructure.Identity;
 
 namespace WalletLedger.Api.IntegrationTests.Infrastructure;
 
@@ -20,21 +24,9 @@ public sealed class TestUser
     public string Email { get; }
     public TokenResponse Tokens { get; }
 
-    public static async Task<TestUser> RegisterAsync(ApiFixture fixture)
-    {
-        var client = fixture.CreateClient();
-        var email = $"user-{Guid.NewGuid():N}@example.test";
-        var credentials = new { email, password = Password };
+    public static Task<TestUser> RegisterAsync(ApiFixture fixture) => CreateAsync(fixture, grantAdmin: false);
 
-        (await client.PostAsJsonAsync("/api/auth/register", credentials)).EnsureSuccessStatusCode();
-
-        var login = await client.PostAsJsonAsync("/api/auth/login", credentials);
-        login.EnsureSuccessStatusCode();
-        var tokens = (await login.Content.ReadFromJsonAsync<TokenResponse>())!;
-
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
-        return new TestUser(client, email, tokens);
-    }
+    public static Task<TestUser> RegisterAdminAsync(ApiFixture fixture) => CreateAsync(fixture, grantAdmin: true);
 
     public async Task<AccountResponse> OpenAccountAsync(string currency = "USD")
     {
@@ -70,9 +62,63 @@ public sealed class TestUser
     public Task<HttpResponseMessage> PostAsync<TBody>(string path, TBody body, string? idempotencyKey)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
-
         request.Headers.Add("Idempotency-Key", idempotencyKey ?? Guid.NewGuid().ToString());
-
         return Client.SendAsync(request);
+    }
+
+    public Task<HttpResponseMessage> ListPendingAsync(int? limit = null, Guid? after = null)
+    {
+        var parts = new List<string>();
+
+        if (limit is not null)
+        {
+            parts.Add($"limit={limit}");
+        }
+
+        if (after is not null)
+        {
+            parts.Add($"after={after}");
+        }
+
+        var suffix = parts.Count == 0 ? string.Empty : "?" + string.Join("&", parts);
+        return Client.GetAsync($"/api/admin/transfers/pending{suffix}");
+    }
+
+    public Task<HttpResponseMessage> ApproveTransferAsync(Guid transferId, string? note = null) =>
+        Client.PostAsJsonAsync($"/api/admin/transfers/{transferId}/approve", new { note });
+
+    public Task<HttpResponseMessage> RejectTransferAsync(Guid transferId, string? note = null) =>
+        Client.PostAsJsonAsync($"/api/admin/transfers/{transferId}/reject", new { note });
+
+    private static async Task<TestUser> CreateAsync(ApiFixture fixture, bool grantAdmin)
+    {
+        var client = fixture.CreateClient();
+        var email = $"user-{Guid.NewGuid():N}@example.test";
+        var credentials = new { email, password = Password };
+
+        (await client.PostAsJsonAsync("/api/auth/register", credentials)).EnsureSuccessStatusCode();
+
+        if (grantAdmin)
+        {
+            await GrantAdminAsync(fixture.Services, email);
+        }
+
+        var login = await client.PostAsJsonAsync("/api/auth/login", credentials);
+        login.EnsureSuccessStatusCode();
+        var tokens = (await login.Content.ReadFromJsonAsync<TokenResponse>())!;
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        return new TestUser(client, email, tokens);
+    }
+
+    private static async Task GrantAdminAsync(IServiceProvider services, string email)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await users.FindByEmailAsync(email);
+        var result = await users.AddToRoleAsync(user!, Roles.Admin);
+
+        Assert.True(result.Succeeded);
     }
 }
