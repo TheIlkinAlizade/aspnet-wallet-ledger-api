@@ -8,6 +8,8 @@ using WalletLedger.Application.Idempotency;
 using WalletLedger.Application.Ledger;
 using WalletLedger.Application.Outbox;
 using WalletLedger.Application.Transfers;
+using WalletLedger.Application.Review;
+using WalletLedger.Infrastructure.Review;
 using WalletLedger.Infrastructure.Accounts;
 using WalletLedger.Infrastructure.Identity;
 using WalletLedger.Infrastructure.Idempotency;
@@ -44,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IMoneyMovementService, MoneyMovementService>();
         services.AddScoped<ITransferService, TransferService>();
+        services.AddScoped<ITransferReviewService, TransferReviewService>();
         services.AddScoped<IIdempotencyService, IdempotencyService>();
 
         services.AddOptions<OutboxOptions>()
