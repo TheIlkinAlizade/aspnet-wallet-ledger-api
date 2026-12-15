@@ -19,4 +19,12 @@ public sealed record TransferCompleted(
         transfer.Currency.Code,
         transfer.AmountMinorUnits,
         transfer.CreatedAt);
+
+    public static TransferCompleted FromApproved(Transfer transfer) => new(
+        transfer.Id,
+        transfer.SourceAccountId,
+        transfer.DestinationAccountId,
+        transfer.Currency.Code,
+        transfer.AmountMinorUnits,
+        transfer.ReviewedAt!.Value);
 }
