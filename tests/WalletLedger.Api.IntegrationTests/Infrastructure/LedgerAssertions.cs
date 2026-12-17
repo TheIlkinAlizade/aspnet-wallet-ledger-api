@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using WalletLedger.Application.Reconciliation;
 using WalletLedger.Infrastructure.Persistence;
 
 namespace WalletLedger.Api.IntegrationTests.Infrastructure;
@@ -14,6 +15,10 @@ public static class LedgerAssertions
         Assert.Equal(0L, await dbContext.LedgerEntries.SumAsync(entry => entry.AmountMinorUnits));
         Assert.Equal(0, await CountUnbalancedTransactionsAsync(dbContext));
         Assert.Equal(0, await CountDriftingAccountsAsync(dbContext));
+
+        var reconciliation = scope.ServiceProvider.GetRequiredService<IReconciliationService>();
+        var report = await reconciliation.RunAsync(CancellationToken.None);
+        Assert.True(report.IsClean, report.Describe());
     }
 
     private static Task<int> CountUnbalancedTransactionsAsync(WalletDbContext dbContext) =>
