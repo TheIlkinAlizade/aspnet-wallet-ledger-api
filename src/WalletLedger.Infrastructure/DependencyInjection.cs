@@ -10,6 +10,8 @@ using WalletLedger.Application.Outbox;
 using WalletLedger.Application.Transfers;
 using WalletLedger.Application.Review;
 using WalletLedger.Infrastructure.Review;
+using WalletLedger.Application.Reconciliation;
+using WalletLedger.Infrastructure.Reconciliation;
 using WalletLedger.Infrastructure.Accounts;
 using WalletLedger.Infrastructure.Identity;
 using WalletLedger.Infrastructure.Idempotency;
@@ -19,6 +21,7 @@ using WalletLedger.Infrastructure.Outbox.Handlers;
 using WalletLedger.Infrastructure.Persistence;
 using WalletLedger.Infrastructure.Transfers;
 using WalletLedger.Infrastructure.Velocity;
+
 
 namespace WalletLedger.Infrastructure;
 
@@ -47,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IMoneyMovementService, MoneyMovementService>();
         services.AddScoped<ITransferService, TransferService>();
         services.AddScoped<ITransferReviewService, TransferReviewService>();
+        services.AddScoped<IReconciliationService, ReconciliationService>();        
         services.AddScoped<IIdempotencyService, IdempotencyService>();
 
         services.AddOptions<OutboxOptions>()
