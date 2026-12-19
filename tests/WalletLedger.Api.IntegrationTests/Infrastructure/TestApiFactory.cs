@@ -21,7 +21,8 @@ internal sealed class TestApiFactory(
         builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
         builder.UseSetting("Outbox:WorkerEnabled", workerEnabled ? "true" : "false");
         builder.UseSetting("Outbox:PollIntervalSeconds", "1");
-
+        builder.UseSetting("Reconciliation:WorkerEnabled", "false");
+        
         foreach (var (key, value) in settings)
         {
             builder.UseSetting(key, value);
