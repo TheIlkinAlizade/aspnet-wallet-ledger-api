@@ -5,6 +5,7 @@ using WalletLedger.Domain;
 using WalletLedger.Infrastructure.Identity;
 using WalletLedger.Infrastructure.Idempotency;
 using WalletLedger.Infrastructure.Outbox;
+using WalletLedger.Infrastructure.Reconciliation;
 
 namespace WalletLedger.Infrastructure.Persistence;
 
@@ -18,6 +19,7 @@ public sealed class WalletDbContext(DbContextOptions<WalletDbContext> options)
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<ReconciliationRun> ReconciliationRuns => Set<ReconciliationRun>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -50,7 +50,20 @@ public static class DependencyInjection
         services.AddScoped<IMoneyMovementService, MoneyMovementService>();
         services.AddScoped<ITransferService, TransferService>();
         services.AddScoped<ITransferReviewService, TransferReviewService>();
-        services.AddScoped<IReconciliationService, ReconciliationService>();        
+        services.AddScoped<IReconciliationService, ReconciliationService>();
+                
+        services.AddScoped<IReconciliationRunService, ReconciliationRunService>();
+
+        services.AddOptions<ReconciliationOptions>()
+            .BindConfiguration(ReconciliationOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        if (configuration.GetValue(ReconciliationOptions.WorkerEnabledKey, true))
+        {
+            services.AddHostedService<ReconciliationWorker>();
+        }
+
         services.AddScoped<IIdempotencyService, IdempotencyService>();
 
         services.AddOptions<OutboxOptions>()
