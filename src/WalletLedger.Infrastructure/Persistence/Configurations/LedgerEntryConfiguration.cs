@@ -23,5 +23,6 @@ public sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEn
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(entry => new { entry.AccountId, entry.CreatedAt });
+        builder.HasIndex(entry => new { entry.AccountId, entry.Id });
     }
 }
