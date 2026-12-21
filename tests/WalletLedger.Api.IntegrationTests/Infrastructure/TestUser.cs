@@ -90,6 +90,9 @@ public sealed class TestUser
     public Task<HttpResponseMessage> RejectTransferAsync(Guid transferId, string? note = null) =>
         Client.PostAsJsonAsync($"/api/admin/transfers/{transferId}/reject", new { note });
 
+    public Task<HttpResponseMessage> GetHistoryAsync(Guid accountId, string query = "") =>
+        Client.GetAsync($"/api/accounts/{accountId}/transactions" + (query.Length == 0 ? string.Empty : "?" + query));
+
     private static async Task<TestUser> CreateAsync(ApiFixture fixture, bool grantAdmin)
     {
         var client = fixture.CreateClient();
