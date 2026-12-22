@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using WalletLedger.Api.Authentication;
 using WalletLedger.Api.Authorization;
 using WalletLedger.Api.Contracts.Admin;
