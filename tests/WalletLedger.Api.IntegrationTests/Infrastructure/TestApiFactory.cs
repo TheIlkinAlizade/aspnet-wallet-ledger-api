@@ -22,6 +22,7 @@ internal sealed class TestApiFactory(
         builder.UseSetting("Outbox:WorkerEnabled", workerEnabled ? "true" : "false");
         builder.UseSetting("Outbox:PollIntervalSeconds", "1");
         builder.UseSetting("Reconciliation:WorkerEnabled", "false");
+        builder.UseSetting("Statements:WorkerEnabled", "false");
         
         foreach (var (key, value) in settings)
         {

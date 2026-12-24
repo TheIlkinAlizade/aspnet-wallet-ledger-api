@@ -11,6 +11,8 @@ using WalletLedger.Application.Transfers;
 using WalletLedger.Application.Review;
 using WalletLedger.Application.Reconciliation;
 using WalletLedger.Application.History;
+using WalletLedger.Application.Statements;
+using WalletLedger.Infrastructure.Statements;
 using WalletLedger.Infrastructure.History;
 using WalletLedger.Infrastructure.Review;
 using WalletLedger.Infrastructure.Reconciliation;
@@ -65,6 +67,18 @@ public static class DependencyInjection
         if (configuration.GetValue(ReconciliationOptions.WorkerEnabledKey, true))
         {
             services.AddHostedService<ReconciliationWorker>();
+        }
+        
+        services.AddScoped<IStatementGenerator, StatementGenerator>();
+
+        services.AddOptions<StatementOptions>()
+            .BindConfiguration(StatementOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        if (configuration.GetValue(StatementOptions.WorkerEnabledKey, true))
+        {
+            services.AddHostedService<StatementWorker>();
         }
 
         services.AddScoped<IIdempotencyService, IdempotencyService>();
