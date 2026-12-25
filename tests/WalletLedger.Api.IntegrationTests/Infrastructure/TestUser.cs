@@ -92,7 +92,11 @@ public sealed class TestUser
 
     public Task<HttpResponseMessage> GetHistoryAsync(Guid accountId, string query = "") =>
         Client.GetAsync($"/api/accounts/{accountId}/transactions" + (query.Length == 0 ? string.Empty : "?" + query));
+    public Task<HttpResponseMessage> GetStatementsAsync(Guid accountId, string query = "") =>
+        Client.GetAsync($"/api/accounts/{accountId}/statements" + (query.Length == 0 ? string.Empty : "?" + query));
 
+    public Task<HttpResponseMessage> GetStatementAsync(Guid accountId, string day) =>
+        Client.GetAsync($"/api/accounts/{accountId}/statements/{day}");
     private static async Task<TestUser> CreateAsync(ApiFixture fixture, bool grantAdmin)
     {
         var client = fixture.CreateClient();
