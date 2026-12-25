@@ -70,6 +70,7 @@ public static class DependencyInjection
         }
         
         services.AddScoped<IStatementGenerator, StatementGenerator>();
+        services.AddScoped<IStatementService, StatementService>();
 
         services.AddOptions<StatementOptions>()
             .BindConfiguration(StatementOptions.SectionName)
