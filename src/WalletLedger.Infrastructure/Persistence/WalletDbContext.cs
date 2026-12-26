@@ -7,6 +7,7 @@ using WalletLedger.Infrastructure.Idempotency;
 using WalletLedger.Infrastructure.Outbox;
 using WalletLedger.Infrastructure.Reconciliation;
 using WalletLedger.Infrastructure.Statements;
+using WalletLedger.Infrastructure.Audit;
 
 namespace WalletLedger.Infrastructure.Persistence;
 
@@ -23,6 +24,7 @@ public sealed class WalletDbContext(DbContextOptions<WalletDbContext> options)
     public DbSet<ReconciliationRun> ReconciliationRuns => Set<ReconciliationRun>();
     public DbSet<Statement> Statements => Set<Statement>();
     public DbSet<StatementDay> StatementDays => Set<StatementDay>();
+    public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
