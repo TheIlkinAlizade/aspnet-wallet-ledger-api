@@ -275,6 +275,8 @@ namespace WalletLedger.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AccountId", "CreatedAt");
 
+                    b.HasIndex("AccountId", "Id");
+
                     b.ToTable("LedgerEntries", null, t =>
                         {
                             t.HasCheckConstraint("CK_LedgerEntries_NonZeroAmount", "\"AmountMinorUnits\" <> 0");
@@ -324,7 +326,24 @@ namespace WalletLedger.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DestinationAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("FlagReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<Guid>("LedgerTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SettlementLedgerTransactionId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("SourceAccountId")
@@ -337,7 +356,16 @@ namespace WalletLedger.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_Transfers_PendingReview")
+                        .HasFilter("\"Status\" = 'PendingReview'");
+
                     b.HasIndex("LedgerTransactionId")
+                        .IsUnique();
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("SettlementLedgerTransactionId")
                         .IsUnique();
 
                     b.HasIndex("DestinationAccountId", "CreatedAt");
@@ -346,10 +374,103 @@ namespace WalletLedger.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Transfers", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Transfers_DecisionIsComplete", "\"Status\" = 'PendingReview' OR \"FlagReason\" IS NULL OR (\"ReviewedAt\" IS NOT NULL AND \"ReviewedByUserId\" IS NOT NULL AND \"SettlementLedgerTransactionId\" IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_Transfers_DifferentAccounts", "\"SourceAccountId\" <> \"DestinationAccountId\"");
 
+                            t.HasCheckConstraint("CK_Transfers_PendingIsUnsettled", "\"Status\" <> 'PendingReview' OR (\"FlagReason\" IS NOT NULL AND \"ReviewedAt\" IS NULL AND \"ReviewedByUserId\" IS NULL AND \"SettlementLedgerTransactionId\" IS NULL)");
+
                             t.HasCheckConstraint("CK_Transfers_PositiveAmount", "\"AmountMinorUnits\" > 0");
+
+                            t.HasCheckConstraint("CK_Transfers_UnflaggedIsClean", "\"FlagReason\" IS NOT NULL OR (\"Status\" = 'Completed' AND \"ReviewedAt\" IS NULL AND \"ReviewedByUserId\" IS NULL AND \"SettlementLedgerTransactionId\" IS NULL)");
                         });
+                });
+
+            modelBuilder.Entity("WalletLedger.Infrastructure.Audit.AuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("EntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EntityType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Action", "Id");
+
+                    b.HasIndex("ActorUserId", "Id");
+
+                    b.HasIndex("EntityType", "EntityId");
+
+                    b.ToTable("AuditLog", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AuditLog_DetailsIsObject", "jsonb_typeof(\"Details\") = 'object'");
+                        });
+                });
+
+            modelBuilder.Entity("WalletLedger.Infrastructure.Idempotency.IdempotencyRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ResponseBody")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("ResponseStatusCode")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "Key");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("IdempotencyKeys", (string)null);
                 });
 
             modelBuilder.Entity("WalletLedger.Infrastructure.Identity.ApplicationUser", b =>
@@ -461,6 +582,154 @@ namespace WalletLedger.Infrastructure.Persistence.Migrations
                     b.ToTable("RefreshTokens", (string)null);
                 });
 
+            modelBuilder.Entity("WalletLedger.Infrastructure.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("DeadLetteredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("IX_OutboxMessages_Pending")
+                        .HasFilter("\"ProcessedAt\" IS NULL AND \"DeadLetteredAt\" IS NULL");
+
+                    b.ToTable("OutboxMessages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OutboxMessages_NonNegativeAttempts", "\"Attempts\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("WalletLedger.Infrastructure.Reconciliation.ReconciliationRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AccountsChecked")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("DiscrepancyCount")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("EntriesChecked")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("TriggeredByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("TriggeredByUserId");
+
+                    b.ToTable("ReconciliationRuns", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReconciliationRuns_NonNegativeCounts", "\"AccountsChecked\" >= 0 AND \"EntriesChecked\" >= 0 AND \"DiscrepancyCount\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("WalletLedger.Infrastructure.Statements.Statement", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<long>("ClosingMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CreditsMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<long>("DebitsMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("EntryCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("GeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("OpeningMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("AccountId", "Day");
+
+                    b.HasIndex("Day");
+
+                    b.ToTable("Statements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Statements_ClosingAddsUp", "\"ClosingMinorUnits\" = \"OpeningMinorUnits\" + \"CreditsMinorUnits\" - \"DebitsMinorUnits\"");
+
+                            t.HasCheckConstraint("CK_Statements_HasEntries", "\"EntryCount\" > 0");
+
+                            t.HasCheckConstraint("CK_Statements_NonNegativeFlows", "\"CreditsMinorUnits\" >= 0 AND \"DebitsMinorUnits\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("WalletLedger.Infrastructure.Statements.StatementDay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("GeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("StatementCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("StatementDays", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StatementDays_NonNegativeCount", "\"StatementCount\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -557,10 +826,29 @@ namespace WalletLedger.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("WalletLedger.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WalletLedger.Domain.LedgerTransaction", null)
+                        .WithOne()
+                        .HasForeignKey("WalletLedger.Domain.Transfer", "SettlementLedgerTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("WalletLedger.Domain.Account", null)
                         .WithMany()
                         .HasForeignKey("SourceAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WalletLedger.Infrastructure.Idempotency.IdempotencyRecord", b =>
+                {
+                    b.HasOne("WalletLedger.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -570,6 +858,29 @@ namespace WalletLedger.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WalletLedger.Infrastructure.Reconciliation.ReconciliationRun", b =>
+                {
+                    b.HasOne("WalletLedger.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("TriggeredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("WalletLedger.Infrastructure.Statements.Statement", b =>
+                {
+                    b.HasOne("WalletLedger.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WalletLedger.Infrastructure.Statements.StatementDay", null)
+                        .WithMany()
+                        .HasForeignKey("Day")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
